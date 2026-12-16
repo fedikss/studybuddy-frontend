@@ -1,59 +1,164 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Outlet, Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, Navigate, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { get } from '../api.js';
-import { Avatar } from './ui.jsx';
+import { useTheme } from '../theme.jsx';
+import { Avatar, Icon, ThemeToggle, Skeleton } from './ui.jsx';
+
+export const Logo = ({ to = '/' }) => (
+  <Link to={to} viewTransition className="logo"><i><Icon name="graduation" size={18} /></i>StudyBuddy</Link>
+);
 
 /** Страницы только для вошедших пользователей. */
 export function RequireAuth({ role }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="page muted">Загрузка…</div>;
+  if (loading) return <div className="page col"><Skeleton h={40} w="30%" /><Skeleton h={160} /><Skeleton h={160} /></div>;
   if (!user) return <Navigate to="/login" replace />;
   if (role && user.role !== role) return <Navigate to="/" replace />;
+  if (!role && user.role === 'admin') return <Navigate to="/admin" replace />;
   return <Outlet />;
+}
+
+const NAV = [
+  { to: '/search', icon: 'search', label: 'Поиск', long: 'Поиск партнёров' },
+  { to: '/meetings', icon: 'calendar', label: 'Занятия', long: 'Мои занятия' },
+  { to: '/profile', icon: 'user', label: 'Профиль', long: 'Профиль' },
+];
+
+/** Пункт меню: активная «капсула» перелетает между пунктами через View Transitions. */
+const NavItem = ({ to, icon, children }) => (
+  <NavLink to={to} viewTransition>
+    {({ isActive }) => (
+      <>
+        {isActive && <span className="pill" />}
+        <Icon name={icon} />{children}
+      </>
+    )}
+  </NavLink>
+);
+
+/** Палитра команд: Ctrl+K / ⌘K. */
+function CommandPalette({ commands, open, onClose }) {
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const input = useRef(null);
+  const list = useMemo(() => commands.filter((c) => c.label.toLowerCase().includes(q.trim().toLowerCase())), [commands, q]);
+  useEffect(() => {
+    if (open) {
+      setQ('');
+      setI(0);
+      setTimeout(() => input.current?.focus(), 30);
+    }
+  }, [open]);
+  if (!open) return null;
+  const run = (c) => { onClose(); c.run(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') onClose();
+    if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(list.length - 1, x + 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)); }
+    if (e.key === 'Enter' && list[i]) run(list[i]);
+  };
+  return (
+    <div className="overlay top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Палитра команд">
+        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} onKeyDown={onKey} placeholder="Куда перейти или что сделать…" aria-label="Команда" />
+        <ul>
+          {list.map((c, n) => (
+            <li key={c.label}><button className={n === i ? 'on' : ''} onMouseEnter={() => setI(n)} onClick={() => run(c)}><Icon name={c.icon} size={18} />{c.label}<span className="hint">{n === i ? '↵' : ''}</span></button></li>
+          ))}
+          {list.length === 0 && <li className="muted small" style={{ padding: 14 }}>Ничего не найдено</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function usePalette(items) {
+  const navigate = useNavigate();
+  const { toggle } = useTheme();
+  const { logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+  const commands = [
+    ...items.map((n) => ({ label: n.long || n.label, icon: n.icon, run: () => navigate(n.to, { viewTransition: true }) })),
+    { label: 'Сменить тему оформления', icon: 'moon', run: toggle },
+    { label: 'Выйти из аккаунта', icon: 'logout', run: logout },
+  ];
+  return { setOpen, palette: <CommandPalette commands={commands} open={open} onClose={() => setOpen(false)} /> };
 }
 
 export function UserShell() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const { setOpen, palette } = usePalette(NAV);
   return (
     <>
       <header className="topbar">
-        <Link to="/search" className="logo"><i>S</i>StudyBuddy</Link>
-        <nav className="nav">
-          <NavLink to="/search">Поиск партнёров</NavLink>
-          <NavLink to="/meetings">Мои занятия</NavLink>
-          <NavLink to="/profile">Профиль</NavLink>
-        </nav>
-        <div className="row right">
-          <Avatar name={user.name} />
-          <span>{user.name}</span>
-          <button className="btn sm" onClick={logout}>Выйти</button>
+        <div className="topbar-in">
+          <Logo to="/search" />
+          <nav className="nav" aria-label="Основное меню">
+            {NAV.map((n) => <NavItem key={n.to} to={n.to} icon={n.icon}>{n.long}</NavItem>)}
+          </nav>
+          <div className="userbox right">
+            <button className="btn ghost sm" onClick={() => setOpen(true)} aria-label="Палитра команд"><Icon name="search" size={16} /><span className="kbd">Ctrl K</span></button>
+            <ThemeToggle />
+            <Link to="/profile" viewTransition aria-label="Профиль"><Avatar name={user.name} size="sm" /></Link>
+            <button className="btn ghost icon" onClick={logout} aria-label="Выйти" title="Выйти"><Icon name="logout" size={18} /></button>
+          </div>
         </div>
       </header>
-      <main className="page"><Outlet /></main>
+      <main className="page" key={pathname}><Outlet /></main>
+      <nav className="bottom-nav" aria-label="Мобильное меню">
+        {NAV.map((n) => <NavLink key={n.to} to={n.to} viewTransition><Icon name={n.icon} />{n.label}</NavLink>)}
+      </nav>
+      {palette}
     </>
   );
 }
 
+const ADMIN_NAV = [
+  { to: '/admin', icon: 'dashboard', label: 'Дашборд', end: true },
+  { to: '/admin/users', icon: 'users', label: 'Пользователи' },
+  { to: '/admin/moderation', icon: 'flag', label: 'Модерация' },
+];
+
 export function AdminShell() {
   const { user, logout } = useAuth();
-  const [open, setOpen] = useState(0);
+  const { pathname } = useLocation();
+  const { palette } = usePalette(ADMIN_NAV);
+  const [openReports, setOpenReports] = useState(0);
   useEffect(() => {
-    get('/api/admin/stats').then((s) => setOpen(s.openReports)).catch(() => {});
-  }, []);
+    const load = () => get('/api/admin/stats').then((s) => setOpenReports(s.openReports)).catch(() => {});
+    load();
+    addEventListener('studybuddy:reports', load); // модерация сообщает, что жалоба закрыта
+    return () => removeEventListener('studybuddy:reports', load);
+  }, [pathname]);
   return (
     <div className="admin">
       <aside className="sidebar">
-        <div className="logo"><i>S</i>StudyBuddy</div>
-        <NavLink to="/admin" end>Дашборд</NavLink>
-        <NavLink to="/admin/users">Пользователи</NavLink>
-        <NavLink to="/admin/moderation">Модерация {open > 0 && <span className="badge">{open}</span>}</NavLink>
-        <div style={{ marginTop: 'auto', padding: 10 }} className="col">
-          <span className="small" style={{ color: '#c4c9d4' }}>{user.name}</span>
-          <button className="btn sm" onClick={logout}>Выйти</button>
+        <Logo to="/admin" />
+        {ADMIN_NAV.map((n) => (
+          <NavLink key={n.to} className="link" to={n.to} end={n.end} viewTransition>
+            <Icon name={n.icon} size={18} />{n.label}{n.to === '/admin/moderation' && openReports > 0 && <span className="badge">{openReports}</span>}
+          </NavLink>
+        ))}
+        <div className="col tight me">
+          <div className="row"><Avatar name={user.name} size="sm" /><span className="small">{user.name}</span></div>
+          <div className="row"><ThemeToggle /><button className="btn sm grow" onClick={logout}><Icon name="logout" size={15} />Выйти</button></div>
+          <span className="hint">Ctrl K — быстрые команды</span>
         </div>
       </aside>
-      <main className="admin-main"><Outlet /></main>
+      <main className="admin-main" key={pathname}><Outlet /></main>
+      {palette}
     </div>
   );
 }
