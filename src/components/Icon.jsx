@@ -36,6 +36,7 @@ const P = {
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   chevL: <path d="m15 18-6-6 6-6" />,
   chevR: <path d="m9 18 6-6-6-6" />,
+  chevD: <path d="m6 9 6 6 6-6" />,
   dashboard: <><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></>,
   graduation: <path d="m22 9-10-5L2 9l10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5" />,
   key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 7l3 3" /></>,

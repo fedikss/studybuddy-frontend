@@ -37,6 +37,39 @@ const NavItem = ({ to, icon, children }) => (
   </NavLink>
 );
 
+/** Меню профиля: имя, профиль, тема, выход. Закрывается кликом мимо и Esc. */
+function UserMenu({ user, onLogout, profileTo = '/profile' }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const { theme, toggle } = useTheme();
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('mousedown', onDown);
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('mousedown', onDown); removeEventListener('keydown', onKey); };
+  }, [open]);
+  return (
+    <div className="usermenu" ref={box}>
+      <button type="button" className={`me-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Меню профиля">
+        <Avatar name={user.name} size="sm" /><span className="name">{user.name.split(' ')[0]}</span><Icon name="chevD" size={15} className="chev" />
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <div className="menu-head"><Avatar name={user.name} /><div className="col tight"><b>{user.name}</b>{user.email && <span className="muted small">{user.email}</span>}</div></div>
+          {profileTo && <Link role="menuitem" to={profileTo} viewTransition><Icon name="user" size={17} />Мой профиль</Link>}
+          <button role="menuitem" type="button" onClick={(e) => toggle(e)}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />{theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}</button>
+          <hr />
+          <button role="menuitem" type="button" className="danger" onClick={onLogout}><Icon name="logout" size={17} />Выйти</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Палитра команд: Ctrl+K / ⌘K. */
 function CommandPalette({ commands, open, onClose }) {
   const [q, setQ] = useState('');
@@ -102,17 +135,18 @@ export function UserShell() {
   const { setOpen, palette } = usePalette(NAV);
   return (
     <>
-      <header className="topbar">
+      <div className="ambient" aria-hidden="true"><div className="grid-lines" /><i /></div>
+      <header className="topbar app">
         <div className="topbar-in">
           <Logo to="/search" />
           <nav className="nav" aria-label="Основное меню">
-            {NAV.map((n) => <NavItem key={n.to} to={n.to} icon={n.icon}>{n.long}</NavItem>)}
+            {NAV.map((n) => <NavItem key={n.to} to={n.to} icon={n.icon}><span className="long">{n.long}</span><span className="short">{n.label}</span></NavItem>)}
           </nav>
           <div className="userbox right">
-            <button className="btn ghost sm" onClick={() => setOpen(true)} aria-label="Палитра команд"><Icon name="search" size={16} /><span className="kbd">Ctrl K</span></button>
+            <button className="btn ghost sm cmdk" onClick={() => setOpen(true)} aria-label="Палитра команд"><Icon name="search" size={16} /><span className="kbd">Ctrl K</span></button>
             <ThemeToggle />
-            <Link to="/profile" viewTransition aria-label="Профиль"><Avatar name={user.name} size="sm" /></Link>
-            <button className="btn ghost icon" onClick={logout} aria-label="Выйти" title="Выйти"><Icon name="logout" size={18} /></button>
+            <UserMenu user={user} onLogout={logout} />
+            <button className="btn sm logout-btn" onClick={logout} title="Выйти из аккаунта"><Icon name="logout" size={15} /><span>Выйти</span></button>
           </div>
         </div>
       </header>
@@ -144,6 +178,7 @@ export function AdminShell() {
   }, [pathname]);
   return (
     <div className="admin">
+      <div className="ambient" aria-hidden="true"><div className="grid-lines" /><i /></div>
       <aside className="sidebar">
         <Logo to="/admin" />
         {ADMIN_NAV.map((n) => (

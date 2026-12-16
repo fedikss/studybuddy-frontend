@@ -1,8 +1,9 @@
 import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const KEY = 'studybuddy_theme';
-const ThemeContext = createContext({ theme: 'light', toggle: () => {} });
+// v2: с версии 2.2 тема по умолчанию тёмная; старый выбор (часто «светлая» по системе) не переносим
+const KEY = 'studybuddy_theme_v2';
+const ThemeContext = createContext({ theme: 'dark', toggle: () => {} });
 export const useTheme = () => useContext(ThemeContext);
 
 const initial = () => {
@@ -12,10 +13,10 @@ const initial = () => {
   } catch {
     /* localStorage недоступен */
   }
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';
 };
 
-/** Светлая/тёмная тема: выбор пользователя сохраняется, по умолчанию — как в системе. */
+/** Тёмная/светлая тема: по умолчанию тёмная, выбор пользователя сохраняется. */
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     const t = initial();
