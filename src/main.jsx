@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { AuthProvider } from './auth.jsx';
 import { ThemeProvider } from './theme.jsx';
 import { ToastProvider } from './components/ui.jsx';
+import { MotionRoot } from './motion.jsx';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
@@ -13,6 +14,7 @@ createRoot(document.getElementById('root')).render(
       <ToastProvider>
         <BrowserRouter>
           <AuthProvider>
+            <MotionRoot />
             <App />
           </AuthProvider>
         </BrowserRouter>

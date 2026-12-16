@@ -2,6 +2,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { DAYS, LEVELS, initials, passwordStrength, slotKey, USER_STATUS, REPORT_STATUS } from '../lib.js';
 import Icon from './Icon.jsx';
 import { useTheme } from '../theme.jsx';
+import { SplitText } from '../motion.jsx';
 
 export { Icon };
 
@@ -124,9 +125,13 @@ export const Empty = ({ icon = 'inbox', title, children }) => (
   </div>
 );
 
-export const PageHead = ({ title, subtitle, children }) => (
+export const PageHead = ({ title, subtitle, eyebrow, children }) => (
   <div className="page-head">
-    <div className="grow"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    <div className="grow">
+      {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+      {typeof title === 'string' ? <SplitText as="h1" text={title} /> : <h1>{title}</h1>}
+      {subtitle && <p>{subtitle}</p>}
+    </div>
     {children}
   </div>
 );
@@ -144,7 +149,7 @@ export const Segmented = ({ options, value, onChange, label }) => (
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   return (
-    <button type="button" className="btn ghost icon" onClick={toggle} aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'} title="Тема оформления">
+    <button type="button" className="btn ghost icon" onClick={(e) => toggle(e)} aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'} title="Тема оформления">
       <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
     </button>
   );

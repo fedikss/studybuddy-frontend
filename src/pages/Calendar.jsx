@@ -47,7 +47,7 @@ export default function Calendar() {
 
   return (
     <div className="col loose">
-      <PageHead title="Запись на занятие" subtitle={<>Партнёр: <Link to={`/profile/${data.partner.id}`}>{data.partner.name}</Link></>}>
+      <PageHead eyebrow="Календарь" title="Запись на занятие" subtitle={<>Партнёр: <Link to={`/profile/${data.partner.id}`}>{data.partner.name}</Link></>}>
         <Link className="btn" to="/search"><Icon name="arrowLeft" size={18} />К поиску</Link>
       </PageHead>
       <div className="search-layout" style={{ gridTemplateColumns: '1fr 320px' }}>

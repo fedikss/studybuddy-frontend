@@ -37,7 +37,7 @@ export default function Users() {
 
   return (
     <div className="col loose">
-      <PageHead title="Пользователи" subtitle="Просмотр и управление аккаунтами" />
+      <PageHead eyebrow="Администрирование" title="Пользователи" subtitle="Просмотр и управление аккаунтами" />
       <div className="row wrap">
         <div className="input-wrap has-lead" style={{ flex: '1 1 280px', maxWidth: 360 }}>
           <Icon name="search" className="lead" />

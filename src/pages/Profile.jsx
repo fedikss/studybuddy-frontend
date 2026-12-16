@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { get, post, put } from '../api.js';
 import { AvailabilityGrid, Avatar, Btn, Empty, ErrorBox, Field, Icon, PasswordField, SkillPicker, Skeleton, SUBJECTS, useToast } from '../components/ui.jsx';
 import { FORMATS, GOALS, LEVELS, formatDate, slotLabel } from '../lib.js';
+import { Count } from '../motion.jsx';
 
 export default function Profile() {
   const { id } = useParams();
@@ -53,8 +54,8 @@ function OwnProfile({ user, setUser }) {
         <div className="who grow"><h1>{user.name}</h1><span className="muted">{user.email}</span></div>
         <div className="stats who" style={{ minWidth: 300 }}>
           <div className="stat"><b><Rating value={user.rating} /></b><span>рейтинг</span></div>
-          <div className="stat"><b>{user.teach.length}</b><span>умею учить</span></div>
-          <div className="stat"><b>{user.learn.length}</b><span>хочу изучить</span></div>
+          <div className="stat"><b><Count value={user.teach.length} /></b><span>умею учить</span></div>
+          <div className="stat"><b><Count value={user.learn.length} /></b><span>хочу изучить</span></div>
         </div>
       </div>
 

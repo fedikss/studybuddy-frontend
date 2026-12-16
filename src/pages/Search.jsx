@@ -35,7 +35,7 @@ export default function Search() {
 
   return (
     <div className="col loose">
-      <PageHead title="Поиск партнёров" subtitle="Подбираем тех, кто может научить вас и кому можете помочь вы" />
+      <PageHead eyebrow="Подбор" title="Поиск партнёров" subtitle="Подбираем тех, кто может научить вас и кому можете помочь вы" />
       <div className="search-layout">
         <aside className="card col filters" aria-label="Фильтры">
           <div className="row"><h3><Icon name="filter" size={16} /> Фильтры {active > 0 && <span className="chip">{active}</span>}</h3></div>

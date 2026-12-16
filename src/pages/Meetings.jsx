@@ -50,7 +50,7 @@ export default function Meetings() {
   const shown = groups[tab];
   return (
     <div className="col loose">
-      <PageHead title="Мои занятия" subtitle="Предстоящие и прошедшие занятия">
+      <PageHead eyebrow="Расписание" title="Мои занятия" subtitle="Предстоящие и прошедшие занятия">
         <Link className="btn primary" to="/search"><Icon name="plus" size={18} />Найти партнёра</Link>
       </PageHead>
       {params.get('created') && <OkBox>Вы записаны на занятие. Партнёр увидит его в своём списке.</OkBox>}

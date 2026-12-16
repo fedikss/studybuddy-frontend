@@ -27,6 +27,7 @@ export default function Moderation() {
     try {
       await patch(`/api/admin/reports/${current.id}`, { action, comment });
       toast.ok(DONE[action]);
+      dispatchEvent(new Event('studybuddy:reports'));
       setComment('');
       await load();
     } catch (e) {
@@ -38,7 +39,7 @@ export default function Moderation() {
 
   return (
     <div className="col loose">
-      <PageHead title="Модерация" subtitle="Жалобы пользователей" />
+      <PageHead eyebrow="Администрирование" title="Модерация" subtitle="Жалобы пользователей" />
       <ErrorBox>{error}</ErrorBox>
       <div className="search-layout" style={{ gridTemplateColumns: '360px 1fr' }}>
         <div className="col tight">

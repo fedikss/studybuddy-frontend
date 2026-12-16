@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { get } from '../../api.js';
 import { ErrorBox, Icon, PageHead, Skeleton, StatusTag } from '../../components/ui.jsx';
 import { formatDate } from '../../lib.js';
+import { Count } from '../../motion.jsx';
 
 const Kpi = ({ label, value, hint, icon, tone }) => (
   <div className={`card kpi ${tone}`}>
     <div className="ico"><Icon name={icon} /></div>
-    <b>{value}</b>
+    <b>{typeof value === 'number' ? <Count value={value} decimals={Number.isInteger(value) ? 0 : 1} /> : value}</b>
     <div className="muted small" style={{ marginTop: 6 }}>{label}</div>
     {hint && <div className="small" style={{ color: 'var(--ok)', fontWeight: 600 }}>{hint}</div>}
   </div>
@@ -24,7 +25,7 @@ export default function Dashboard() {
 
   return (
     <div className="col loose">
-      <PageHead title="Дашборд" subtitle="Состояние платформы" />
+      <PageHead eyebrow="Администрирование" title="Дашборд" subtitle="Состояние платформы за последние две недели" />
       <div className="kpis">
         <Kpi tone="c1" icon="users" label="Пользователей" value={s.users} hint={`+${s.newThisWeek} за неделю`} />
         <Kpi tone="c2" icon="calendar" label="Занятий запланировано" value={s.meetings} />
