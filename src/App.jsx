@@ -12,11 +12,12 @@ import Review from './pages/Review.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
 import Users from './pages/admin/Users.jsx';
 import Moderation from './pages/admin/Moderation.jsx';
+import Landing from './pages/Landing.jsx';
 
 function Home() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Landing />;
   return <Navigate to={user.role === 'admin' ? '/admin' : '/search'} replace />;
 }
 

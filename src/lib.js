@@ -55,3 +55,30 @@ export function validateAccount({ name, email, password }) {
   if (!password || password.length < 8) errors.password = 'Не короче 8 символов';
   return errors;
 }
+
+/** Надёжность пароля 0–4: длина, регистр, цифры, символы (подсказка на форме, сервер требует только длину). */
+export function passwordStrength(password = '') {
+  if (!password) return 0;
+  let score = 0;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
+  if (/[a-zа-я]/.test(password) && /[A-ZА-Я]/.test(password)) score += 1;
+  if (/\d/.test(password) && /[^\w\s]/.test(password)) score += 1;
+  else if (/\d/.test(password)) score += 0.5;
+  return Math.max(1, Math.min(4, Math.floor(score)));
+}
+
+/** «через 3 ч», «через 2 дн.», «идёт сейчас» — для списка занятий */
+export function timeUntil(startIso, endIso, now = Date.now()) {
+  const start = new Date(startIso).getTime();
+  const end = new Date(endIso).getTime();
+  if (now >= start && now <= end) return 'идёт сейчас';
+  if (now > end) return '';
+  const min = Math.round((start - now) / 60000);
+  if (min < 60) return `через ${min} мин`;
+  if (min < 24 * 60) return `через ${Math.round(min / 60)} ч`;
+  return `через ${Math.round(min / 1440)} дн.`;
+}
+
+export const dayNum = (iso) => new Date(iso).getDate();
+export const monthShort = (iso) => new Date(iso).toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '');

@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { post } from '../api.js';
-import { ErrorBox, Field, SkillPicker, SUBJECTS } from '../components/ui.jsx';
-import { DAYS, FORMATS, GOALS, slotKey, validateAccount } from '../lib.js';
-
-const HOURS = [9, 11, 13, 15, 17, 19];
+import { AvailabilityGrid, Btn, ErrorBox, Field, Icon, PasswordField, SkillPicker, SUBJECTS } from '../components/ui.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
+import { FORMATS, GOALS, validateAccount } from '../lib.js';
 
 export default function Register() {
   const { register } = useAuth();
@@ -36,6 +35,9 @@ export default function Register() {
 
   async function finish(e) {
     e.preventDefault();
+    if (profile.teach.length === 0 || profile.learn.length === 0) return setError('Добавьте хотя бы один предмет в каждый список');
+    if (profile.formats.length === 0) return setError('Выберите хотя бы один формат занятий');
+    if (profile.slots.length === 0) return setError('Отметьте удобное время — по нему подбираются партнёры');
     setBusy(true);
     setError('');
     try {
@@ -52,30 +54,29 @@ export default function Register() {
     setProfile((p) => ({ ...p, [key]: p[key].includes(value) ? p[key].filter((x) => x !== value) : [...p[key], value] }));
 
   return (
-    <div className="auth-wrap">
-      <div className={`card auth-card col ${step === 2 ? 'wide' : ''}`} style={{ gap: 16 }}>
-        <div className="logo"><i>S</i>StudyBuddy</div>
-        <div className="steps"><span className="on" /><span className={step === 2 ? 'on' : ''} /></div>
+    <AuthLayout wide={step === 2}>
+      <div className="col loose">
+        <div className="steps" aria-label={`Шаг ${step} из 2`}><span className="on" /><span className={step === 2 ? 'on' : ''} /></div>
         <ErrorBox>{error}</ErrorBox>
 
         {step === 1 ? (
-          <form className="col" onSubmit={next} noValidate>
-            <div><h1>Регистрация</h1><span className="muted">Шаг 1 из 2 · Аккаунт</span></div>
-            <Field label="Имя и фамилия" error={fieldErrors.name}>
-              <input value={account.name} onChange={(e) => setAccount({ ...account, name: e.target.value })} />
-            </Field>
-            <Field label="E-mail" error={fieldErrors.email}>
-              <input type="email" value={account.email} onChange={(e) => setAccount({ ...account, email: e.target.value })} />
-            </Field>
-            <Field label="Пароль" error={fieldErrors.password}>
-              <input type="password" autoComplete="new-password" value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
-            </Field>
-            <button className="btn primary block" disabled={busy}>Далее</button>
-            <div className="muted small" style={{ textAlign: 'center' }}>Уже есть аккаунт? <Link to="/login">Войти</Link></div>
+          <form className="col loose" onSubmit={next} noValidate>
+            <div className="col tight"><h1>Создайте аккаунт</h1><span className="muted">Шаг 1 из 2 · Это займёт минуту</span></div>
+            <div className="col">
+              <Field label="Имя и фамилия" icon="user" error={fieldErrors.name}>
+                <input autoComplete="name" placeholder="Анна Петрова" value={account.name} onChange={(e) => setAccount({ ...account, name: e.target.value })} />
+              </Field>
+              <Field label="E-mail" icon="mail" error={fieldErrors.email}>
+                <input type="email" autoComplete="email" placeholder="you@university.ru" value={account.email} onChange={(e) => setAccount({ ...account, email: e.target.value })} />
+              </Field>
+              <PasswordField meter autoComplete="new-password" placeholder="Не короче 8 символов" value={account.password} error={fieldErrors.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
+            </div>
+            <Btn className="primary lg block" loading={busy}>Далее <Icon name="arrowRight" size={18} /></Btn>
+            <div className="center muted small">Уже есть аккаунт? <Link to="/login"><b>Войти</b></Link></div>
           </form>
         ) : (
-          <form className="col" onSubmit={finish}>
-            <div><h1>Ваши предметы</h1><span className="muted">Шаг 2 из 2 · Чему учите и что хотите изучить</span></div>
+          <form className="col loose" onSubmit={finish}>
+            <div className="col tight"><h1>Ваши предметы</h1><span className="muted">Шаг 2 из 2 · Чему учите и что хотите изучить</span></div>
             <SkillPicker label="Могу научить" items={profile.teach} onChange={(teach) => setProfile({ ...profile, teach })} suggestions={SUBJECTS} />
             <SkillPicker label="Хочу изучить" items={profile.learn} onChange={(learn) => setProfile({ ...profile, learn })} suggestions={SUBJECTS} />
             <Field label="Цель обучения">
@@ -83,31 +84,25 @@ export default function Register() {
                 {Object.entries(GOALS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </Field>
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col tight">
               <strong>Формат занятий</strong>
-              <div className="row">
+              <div className="row tight">
                 {Object.entries(FORMATS).map(([k, v]) => (
-                  <button key={k} type="button" className={`chip btnlike ${profile.formats.includes(k) ? 'on' : ''}`} onClick={() => toggle('formats', k)}>{v}</button>
+                  <button key={k} type="button" aria-pressed={profile.formats.includes(k)} className={`chip btnlike ${profile.formats.includes(k) ? 'on' : ''}`} onClick={() => toggle('formats', k)}>{v}</button>
                 ))}
               </div>
             </div>
-            <div className="col" style={{ gap: 6 }}>
-              <strong>Удобное время (блоки по 2 часа)</strong>
-              <div className="row wrap" style={{ gap: 6 }}>
-                {Object.keys(DAYS).flatMap((d) => HOURS.map((h) => ({ d, h, key: slotKey(d, h) }))).filter(({ h }) => h === 11 || h === 17 || h === 19).map(({ d, h, key }) => (
-                  <button key={key} type="button" className={`chip btnlike ${profile.slots.includes(key) ? 'on' : ''}`} onClick={() => toggle('slots', key)}>
-                    {DAYS[d]} {h}:00
-                  </button>
-                ))}
-              </div>
+            <div className="col tight">
+              <strong>Удобное время <span className="muted small">(нажмите на нужные часы)</span></strong>
+              <AvailabilityGrid value={profile.slots} onChange={(update) => setProfile((p) => ({ ...p, slots: update(p.slots) }))} />
             </div>
             <div className="row">
-              <button type="button" className="btn" onClick={() => setStep(1)}>Назад</button>
-              <button className="btn primary right" disabled={busy}>{busy ? 'Создаём…' : 'Завершить регистрацию'}</button>
+              <button type="button" className="btn" onClick={() => { setStep(1); setError(''); }}><Icon name="arrowLeft" size={18} />Назад</button>
+              <Btn className="primary right lg" loading={busy}>{busy ? 'Создаём…' : 'Завершить регистрацию'}</Btn>
             </div>
           </form>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }
