@@ -1,17 +1,29 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { ErrorBox, Field } from '../components/ui.jsx';
+import { Avatar, Btn, ErrorBox, Field, Icon, PasswordField } from '../components/ui.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
+
+const DEMO = [
+  { name: 'Алина Смирнова', email: 'alina@edu.hse.ru', password: 'studybuddy1', note: 'Студент' },
+  { name: 'Администратор', email: 'admin@studybuddy.ru', password: 'admin12345', note: 'Админка' },
+];
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
+    const next = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) next.email = 'Введите корректный e-mail';
+    if (!form.password) next.password = 'Введите пароль';
+    setErrors(next);
+    if (Object.keys(next).length) return;
     setError('');
     setBusy(true);
     try {
@@ -25,28 +37,31 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-wrap">
-      <form className="card auth-card col" onSubmit={submit} style={{ gap: 16 }}>
-        <div className="logo"><i>S</i>StudyBuddy</div>
-        <div>
-          <h1>Вход</h1>
-          <span className="muted">Платформа взаимного обучения студентов</span>
+    <AuthLayout>
+      <form className="col loose" onSubmit={submit} noValidate>
+        <div className="col tight">
+          <h1>С возвращением 👋</h1>
+          <span className="muted">Войдите, чтобы продолжить обучение</span>
         </div>
         <ErrorBox>{error}</ErrorBox>
-        <Field label="E-mail">
-          <input type="email" autoComplete="username" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-        </Field>
-        <Field label="Пароль">
-          <input type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-        </Field>
-        <button className="btn primary block" disabled={busy}>{busy ? 'Входим…' : 'Войти'}</button>
-        <div className="muted small" style={{ textAlign: 'center' }}>
-          Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+        <div className="col">
+          <Field label="E-mail" icon="mail" error={errors.email}>
+            <input type="email" autoComplete="username" placeholder="you@university.ru" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </Field>
+          <PasswordField value={form.password} error={errors.password} autoComplete="current-password" placeholder="Ваш пароль" onChange={(e) => setForm({ ...form, password: e.target.value })} />
         </div>
-        <div className="small muted" style={{ borderTop: '1px solid var(--card-line)', paddingTop: 12 }}>
-          Демо: <code>alina@edu.hse.ru</code> / <code>studybuddy1</code>, администратор — <code>admin@studybuddy.ru</code> / <code>admin12345</code>
+        <Btn className="primary lg block" loading={busy}>{busy ? 'Входим…' : <>Войти <Icon name="arrowRight" size={18} /></>}</Btn>
+        <div className="center muted small">Нет аккаунта? <Link to="/register"><b>Зарегистрироваться</b></Link></div>
+        <div className="divider">демо-доступ в один клик</div>
+        <div className="demo">
+          {DEMO.map((d) => (
+            <button key={d.email} type="button" onClick={() => { setForm({ email: d.email, password: d.password }); setErrors({}); setError(''); }}>
+              <Avatar name={d.name} size="sm" />
+              <span><b>{d.name}</b><br /><span className="muted small">{d.note}</span></span>
+            </button>
+          ))}
         </div>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

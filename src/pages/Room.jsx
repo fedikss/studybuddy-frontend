@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { get, post } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Avatar, ErrorBox } from '../components/ui.jsx';
+import { Avatar, ErrorBox, Icon, Skeleton } from '../components/ui.jsx';
 import { formatTimeRange, formatTimer } from '../lib.js';
 import { startCall } from '../call.js';
 
@@ -103,45 +103,45 @@ export default function Room() {
     navigate(`/review/${meetingId}`);
   };
 
-  if (!meeting) return <ErrorBox>{error}</ErrorBox>;
+  if (!meeting) return error ? <ErrorBox>{error}</ErrorBox> : <div className="col"><Skeleton h={40} w="30%" /><Skeleton h={480} r={24} /></div>;
   const partner = meeting.partner;
 
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="row">
-        <div><h1>{meeting.topic || 'Занятие'}</h1><span className="muted">с {partner?.name} · {formatTimeRange(meeting.start, meeting.end)}</span></div>
+    <div className="col">
+      <div className="row wrap">
+        <button className="btn ghost icon" onClick={() => navigate('/meetings')} aria-label="К списку занятий"><Icon name="arrowLeft" /></button>
+        <div className="grow"><h1 style={{ fontSize: 22 }}>{meeting.topic || 'Занятие'}</h1><span className="muted small">с {partner?.name} · {formatTimeRange(meeting.start, meeting.end)}</span></div>
       </div>
       <div className="room">
         <div className="stage">
           <div className="peer">
             {remote && peerMedia.cam && <video ref={remoteRef} className="remote" autoPlay playsInline />}
             {!(remote && peerMedia.cam) && (
-              <div className="col" style={{ alignItems: 'center', color: '#fff' }}>
+              <div className="col" style={{ alignItems: 'center', color: '#fff', gap: 10 }}>
                 {remote && <audio ref={remoteRef} autoPlay />}
                 <Avatar name={partner?.name} size="lg" />
-                <strong>{partner?.name}</strong>
-                <span className="small" style={{ opacity: 0.7 }}>{remote && !peerMedia.cam ? 'Камера партнёра выключена' : STATUS[callStatus]}</span>
+                <strong style={{ fontSize: 18 }}>{partner?.name}</strong>
+                <span className="small" style={{ opacity: 0.75 }}>{remote && !peerMedia.cam ? 'Камера партнёра выключена' : STATUS[callStatus]}</span>
               </div>
             )}
-            {remote && !peerMedia.mic && <span className="muted-badge">Микрофон партнёра выключен</span>}
+            {remote && !peerMedia.mic && <span className="muted-badge"><Icon name="micOff" size={13} /> Микрофон партнёра выключен</span>}
           </div>
+          <div className="timer">{formatTimer(seconds)}</div>
           <div className="net" data-status={callStatus}>{STATUS[callStatus]}</div>
-          <div className="timer">● {formatTimer(seconds)}</div>
           <div className="self">
-            {camState === 'on' && cam ? <video ref={videoRef} autoPlay muted playsInline /> : <span>{camState === 'denied' ? 'Нет доступа к камере' : camState === 'unavailable' ? 'Камера недоступна' : 'Камера выключена'}</span>}
-            {camState === 'on' && !cam && <span>Камера выключена</span>}
+            {camState === 'on' && cam ? <video ref={videoRef} autoPlay muted playsInline /> : <span>{camState === 'denied' ? 'Нет доступа к камере' : camState === 'unavailable' ? 'Камера недоступна' : camState === 'pending' ? 'Запрашиваем камеру…' : 'Камера выключена'}</span>}
           </div>
           <div className="toolbar">
-            <button className={mic ? '' : 'off'} onClick={() => toggle('audio', mic, setMic)}>{mic ? 'Микрофон' : 'Микрофон выкл.'}</button>
-            <button className={cam ? '' : 'off'} onClick={() => toggle('video', cam, setCam)}>{cam ? 'Камера' : 'Камера выкл.'}</button>
-            <button className="leave" onClick={leave}>Завершить</button>
+            <button className={mic ? '' : 'off'} onClick={() => toggle('audio', mic, setMic)} aria-pressed={!mic} aria-label={mic ? 'Выключить микрофон' : 'Включить микрофон'} title="Микрофон"><Icon name={mic ? 'mic' : 'micOff'} size={22} /></button>
+            <button className={cam ? '' : 'off'} onClick={() => toggle('video', cam, setCam)} aria-pressed={!cam} aria-label={cam ? 'Выключить камеру' : 'Включить камеру'} title="Камера"><Icon name={cam ? 'video' : 'videoOff'} size={22} /></button>
+            <button className="leave" onClick={leave} aria-label="Завершить занятие" title="Завершить"><Icon name="phone" size={24} style={{ transform: 'rotate(135deg)' }} /></button>
           </div>
         </div>
 
         <aside className="side">
-          <div className="tabs">
-            <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Чат</button>
-            <button className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}>Доска</button>
+          <div className="tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}><Icon name="chat" size={18} />Чат</button>
+            <button role="tab" aria-selected={tab === 'board'} className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}><Icon name="pen" size={18} />Доска</button>
           </div>
           {tab === 'chat' ? <Chat meetingId={meeting.id} me={user.id} /> : <Whiteboard send={(type, payload) => callRef.current?.send(type, payload)} incoming={boardEvent} />}
         </aside>
@@ -193,14 +193,14 @@ function Chat({ meetingId, me }) {
   return (
     <>
       <div className="msgs">
-        {messages.length === 0 && <span className="muted small">Сообщений пока нет</span>}
+        {messages.length === 0 && <span className="muted small center" style={{ margin: 'auto' }}>Сообщений пока нет. Напишите первым 👋</span>}
         {messages.map((m) => <div key={m.id} className={`msg ${m.authorId === me ? 'mine' : ''}`}>{m.text}</div>)}
         <div ref={endRef} />
       </div>
       <ErrorBox>{error}</ErrorBox>
       <form className="compose" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Сообщение…" />
-        <button className="btn primary">→</button>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Сообщение…" aria-label="Сообщение" maxLength={1000} />
+        <button className="btn primary icon" aria-label="Отправить"><Icon name="send" size={18} /></button>
       </form>
     </>
   );
@@ -277,7 +277,7 @@ function Whiteboard({ send, incoming }) {
   return (
     <>
       <canvas ref={canvas} className="board" width={640} height={900} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} />
-      <div className="compose"><button className="btn sm" onClick={clear}>Очистить доску</button></div>
+      <div className="compose"><button className="btn sm" onClick={clear}><Icon name="eraser" size={16} />Очистить доску</button><span className="hint" style={{ alignSelf: 'center' }}>Рисуете вы — видит и партнёр</span></div>
     </>
   );
 }
