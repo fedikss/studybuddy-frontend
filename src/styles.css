@@ -481,3 +481,86 @@ html[data-vt="theme"]::view-transition-old(root) { animation: none; }
 html[data-vt="theme"]::view-transition-new(root) { animation: themeReveal .75s var(--io) both; }
 html[data-vt="theme"]::view-transition-group(navpill) { animation: none; }
 @keyframes themeReveal { from { clip-path: circle(0 at var(--vx) var(--vy)); } to { clip-path: circle(var(--vr) at var(--vx) var(--vy)); } }
+
+/* =====================================================================
+   2.2 — тёмная тема по умолчанию, единый «стеклянный» стиль всех страниц
+   ===================================================================== */
+[data-theme="dark"] {
+  --bg: #09090b; --bg-2: #0d0d10; --surface: #111114; --surface-2: #17171b; --surface-3: #232328;
+  --text: #ededea; --muted: #8e8d89; --faint: #56555a; --line: rgba(255,255,255,.07); --line-2: rgba(255,255,255,.13);
+  --ink: #ededea; --on-ink: #09090b; --brand-soft: rgba(255,255,255,.06); --spot: rgba(255,255,255,.05); --glass: rgba(13,13,16,.68);
+  --card: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+  --field: rgba(255,255,255,.03);
+}
+:root { --card: var(--surface); --field: var(--surface); }
+
+/* фон приложения: сетка и мягкое свечение сверху, как на главной */
+.ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ambient .grid-lines { background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 10%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 10%, transparent 75%); opacity: .7; }
+.ambient i { position: absolute; width: 80vmax; height: 80vmax; left: 50%; top: -58vmax; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 0%, transparent 62%); animation: drift 34s ease-in-out infinite; }
+.admin { position: relative; } .admin > .sidebar, .admin > .admin-main { position: relative; z-index: 1; }
+
+/* шапка приложения: всегда стеклянная капсула */
+.topbar.app .topbar-in { background: var(--glass); border-color: var(--line); height: 60px; gap: 16px; padding: 0 8px 0 16px; box-shadow: 0 20px 50px -30px rgba(0,0,0,.6);
+  backdrop-filter: saturate(1.5) blur(20px); -webkit-backdrop-filter: saturate(1.5) blur(20px); }
+:root[data-scrolled="yes"] .topbar.app .topbar-in { height: 56px; max-width: 1180px; }
+.nav .short { display: none; }
+.nav a { padding: 8px 14px; font-size: 14.5px; }
+.userbox { gap: 6px; }
+.usermenu { position: relative; }
+.me-btn { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 540; font-size: 14px; cursor: pointer;
+  transition: border-color .25s, background .25s; }
+.me-btn:hover, .me-btn.on { border-color: var(--line-2); background: var(--brand-soft); }
+.me-btn .chev { color: var(--muted); transition: transform .35s var(--spring); } .me-btn.on .chev { transform: rotate(180deg); }
+.menu { position: absolute; right: 0; top: calc(100% + 10px); width: 270px; z-index: 60; padding: 6px; border-radius: 18px; border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--shadow-lg);
+  animation: pop .28s var(--spring) both; transform-origin: top right; }
+.menu-head { display: flex; gap: 12px; align-items: center; padding: 10px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.menu-head b { font-weight: 600; font-size: 14.5px; } .menu-head .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.menu a, .menu button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; text-decoration: none !important; transition: background .2s; }
+.menu a svg, .menu button svg { color: var(--muted); } .menu a:hover, .menu button:hover { background: var(--brand-soft); }
+.menu .danger, .menu .danger svg { color: var(--danger); } .menu .danger:hover { background: var(--danger-soft); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.logout-btn { border-color: var(--line-2); background: transparent; }
+.logout-btn:hover { border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); background: var(--danger-soft); }
+
+/* заголовки страниц */
+.page { padding-top: 44px; }
+.page-head { margin-bottom: 34px; }
+.page-head h1 { font-size: clamp(32px, 4.4vw, 54px); font-weight: 600; letter-spacing: -.05em; line-height: 1; }
+.page-head p { font-size: 16px; max-width: 620px; }
+
+/* карточки, поля, чипы — полупрозрачные поверх фона */
+.card { background: var(--card); border-color: var(--line); border-radius: 22px; }
+[data-theme="dark"] .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.04); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.card.hover:hover { border-color: var(--line-2); }
+[data-theme="dark"] .card.hover:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 30px 60px -30px rgba(0,0,0,.9); }
+input, select, textarea { background-color: var(--field); border-color: var(--line-2); border-radius: 13px; }
+input:focus, select:focus, textarea:focus { background-color: var(--field); }
+[data-theme="dark"] select option { background: var(--surface); color: var(--text); }
+[data-theme="dark"] .chip { background: rgba(255,255,255,.055); }
+[data-theme="dark"] .chip.gray { background: transparent; }
+.filters h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.match { padding: 22px 24px; gap: 22px; }
+.seg { background: var(--field); } [data-theme="dark"] .seg button.on { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px var(--line-2); }
+.stat, .mod-item, .side, .shot, .lp-panel { background: var(--card); }
+[data-theme="dark"] .profile-head { background: var(--card); backdrop-filter: blur(8px); }
+[data-theme="dark"] .profile-head .avatar.lg { box-shadow: 0 0 0 6px var(--bg); }
+[data-theme="dark"] .sidebar { background: rgba(13,13,16,.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+[data-theme="dark"] .sidebar a.link.active { background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--line-2); }
+[data-theme="dark"] .modal, [data-theme="dark"] .palette { background: color-mix(in srgb, var(--surface) 94%, transparent); border-color: var(--line-2); }
+[data-theme="dark"] tbody tr:hover td { background: rgba(255,255,255,.03); }
+[data-theme="dark"] .datebox { background: rgba(255,255,255,.02); }
+[data-theme="dark"] .cell.off { background: rgba(255,255,255,.025); }
+[data-theme="dark"] .slotbtn { background: rgba(255,255,255,.025); }
+[data-theme="dark"] .mini-row, [data-theme="dark"] .shot .body { background: rgba(255,255,255,.02); }
+[data-theme="dark"] .board { background: #f4f3ef; }
+
+@media (max-width: 1100px) { .nav .long { display: none; } .nav .short { display: inline; } .me-btn .name { display: none; } }
+@media (max-width: 760px) { .cmdk, .logout-btn span { display: none; } .logout-btn { padding: 8px; } .topbar.app .topbar-in { height: 54px; } .page { padding-top: 24px; } .menu { width: 250px; } }
+.profile-head::before { mask-image: linear-gradient(#000, transparent); -webkit-mask-image: linear-gradient(#000, transparent); background-color: transparent; }
+@media (max-width: 1000px) { .cmdk { display: none; } .topbar.app .topbar-in { gap: 10px; } .nav a { padding: 8px 11px; } }
+.topbar.app .topbar-in { min-width: 0; } .topbar.app .logo { flex: none; }
