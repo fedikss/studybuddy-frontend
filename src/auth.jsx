@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { get, post, getToken, setToken } from './api.js';
+import { get, post, getToken, getRefreshToken, setSession } from './api.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -12,26 +12,29 @@ export function AuthProvider({ children }) {
     if (!getToken()) return;
     get('/api/me')
       .then(setUser)
-      .catch(() => setToken(null))
+      .catch(() => setSession(null))
       .finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (email, password) => {
     const data = await post('/api/auth/login', { email, password });
-    setToken(data.token);
+    setSession(data);
     setUser(data.user);
     return data.user;
   }, []);
 
   const register = useCallback(async (payload) => {
     const data = await post('/api/auth/register', payload);
-    setToken(data.token);
+    setSession(data);
     setUser(data.user);
     return data.user;
   }, []);
 
   const logout = useCallback(() => {
-    setToken(null);
+    // refresh-токен отзываем на сервере (ошибку сети игнорируем — локально выходим в любом случае)
+    const refreshToken = getRefreshToken();
+    if (refreshToken) post('/api/auth/logout', { refreshToken }).catch(() => {});
+    setSession(null);
     setUser(null);
   }, []);
 

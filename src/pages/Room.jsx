@@ -4,6 +4,16 @@ import { get, post } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Avatar, ErrorBox } from '../components/ui.jsx';
 import { formatTimeRange, formatTimer } from '../lib.js';
+import { startCall } from '../call.js';
+
+const STATUS = {
+  connecting: 'Подключение…',
+  waiting: 'Ждём партнёра…',
+  connected: 'Связь установлена',
+  reconnecting: 'Связь прервалась, переподключаем…',
+  failed: 'Не удалось установить связь',
+  ended: 'Звонок завершён',
+};
 
 export default function Room() {
   const { meetingId } = useParams();
@@ -17,7 +27,13 @@ export default function Room() {
   const [cam, setCam] = useState(true);
   const [camState, setCamState] = useState('pending');
   const videoRef = useRef(null);
+  const remoteRef = useRef(null);
   const streamRef = useRef(null);
+  const callRef = useRef(null);
+  const [remote, setRemote] = useState(null);
+  const [callStatus, setCallStatus] = useState('connecting');
+  const [peerMedia, setPeerMedia] = useState({ mic: true, cam: true });
+  const [boardEvent, setBoardEvent] = useState(null);
 
   useEffect(() => {
     get(`/api/meetings/${meetingId}`).then(setMeeting).catch((e) => setError(e.message));
@@ -28,31 +44,63 @@ export default function Room() {
     return () => clearInterval(timer);
   }, []);
 
-  // Локальное превью с камеры. Видеосвязь между участниками (WebRTC/Twilio) вынесена за рамки MVP.
+  // Звонок запускается сразу и не ждёт камеру: ответ на запрос доступа может занять время или не прийти вовсе.
+  // Дорожки добавляются в соединение, когда доступ получен.
   useEffect(() => {
     let cancelled = false;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCamState('unavailable');
-      return undefined;
+    callRef.current = startCall({
+      meetingId,
+      myId: user.id,
+      onRemoteStream: setRemote,
+      onStatus: setCallStatus,
+      onMessage: (msg) => {
+        if (msg.type === 'media') setPeerMedia(msg.payload);
+        else if (msg.type === 'draw' || msg.type === 'clear') setBoardEvent({ ...msg, n: Math.random() });
+      },
+    });
+    if (!navigator.mediaDevices?.getUserMedia) setCamState('unavailable');
+    else {
+      navigator.mediaDevices
+        .getUserMedia({ video: true, audio: true })
+        .then((stream) => {
+          if (cancelled) return stream.getTracks().forEach((t) => t.stop());
+          streamRef.current = stream;
+          if (videoRef.current) videoRef.current.srcObject = stream;
+          setCamState('on');
+          return callRef.current?.attachStream(stream);
+        })
+        .catch(() => !cancelled && setCamState('denied'));
     }
-    navigator.mediaDevices
-      .getUserMedia({ video: true, audio: true })
-      .then((stream) => {
-        if (cancelled) return stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        setCamState('on');
-      })
-      .catch(() => !cancelled && setCamState('denied'));
     return () => {
       cancelled = true;
+      callRef.current?.hangup();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meetingId]);
+
+  // локальное превью появляется вместе с элементом <video>, поэтому привязываем поток после отрисовки
+  useEffect(() => {
+    if (videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current;
+  }, [camState, cam]);
+
+  useEffect(() => {
+    if (remoteRef.current) remoteRef.current.srcObject = remote;
+  }, [remote]);
+
+  // сообщаем партнёру о состоянии микрофона/камеры, чтобы показать заглушку вместо чёрного кадра
+  useEffect(() => {
+    if (callStatus === 'connected') callRef.current?.send('media', { mic, cam });
+  }, [mic, cam, callStatus]);
 
   const toggle = (kind, value, setter) => {
     setter(!value);
     streamRef.current?.[kind === 'video' ? 'getVideoTracks' : 'getAudioTracks']().forEach((t) => (t.enabled = value ? false : true));
+  };
+
+  const leave = () => {
+    callRef.current?.hangup();
+    navigate(`/review/${meetingId}`);
   };
 
   if (!meeting) return <ErrorBox>{error}</ErrorBox>;
@@ -66,12 +114,18 @@ export default function Room() {
       <div className="room">
         <div className="stage">
           <div className="peer">
-            <div className="col" style={{ alignItems: 'center', color: '#fff' }}>
-              <Avatar name={partner?.name} size="lg" />
-              <strong>{partner?.name}</strong>
-              <span className="small" style={{ opacity: 0.7 }}>Видео партнёра появится после подключения</span>
-            </div>
+            {remote && peerMedia.cam && <video ref={remoteRef} className="remote" autoPlay playsInline />}
+            {!(remote && peerMedia.cam) && (
+              <div className="col" style={{ alignItems: 'center', color: '#fff' }}>
+                {remote && <audio ref={remoteRef} autoPlay />}
+                <Avatar name={partner?.name} size="lg" />
+                <strong>{partner?.name}</strong>
+                <span className="small" style={{ opacity: 0.7 }}>{remote && !peerMedia.cam ? 'Камера партнёра выключена' : STATUS[callStatus]}</span>
+              </div>
+            )}
+            {remote && !peerMedia.mic && <span className="muted-badge">Микрофон партнёра выключен</span>}
           </div>
+          <div className="net" data-status={callStatus}>{STATUS[callStatus]}</div>
           <div className="timer">● {formatTimer(seconds)}</div>
           <div className="self">
             {camState === 'on' && cam ? <video ref={videoRef} autoPlay muted playsInline /> : <span>{camState === 'denied' ? 'Нет доступа к камере' : camState === 'unavailable' ? 'Камера недоступна' : 'Камера выключена'}</span>}
@@ -80,7 +134,7 @@ export default function Room() {
           <div className="toolbar">
             <button className={mic ? '' : 'off'} onClick={() => toggle('audio', mic, setMic)}>{mic ? 'Микрофон' : 'Микрофон выкл.'}</button>
             <button className={cam ? '' : 'off'} onClick={() => toggle('video', cam, setCam)}>{cam ? 'Камера' : 'Камера выкл.'}</button>
-            <button className="leave" onClick={() => navigate(`/review/${meeting.id}`)}>Завершить</button>
+            <button className="leave" onClick={leave}>Завершить</button>
           </div>
         </div>
 
@@ -89,7 +143,7 @@ export default function Room() {
             <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Чат</button>
             <button className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}>Доска</button>
           </div>
-          {tab === 'chat' ? <Chat meetingId={meeting.id} me={user.id} /> : <Whiteboard />}
+          {tab === 'chat' ? <Chat meetingId={meeting.id} me={user.id} /> : <Whiteboard send={(type, payload) => callRef.current?.send(type, payload)} incoming={boardEvent} />}
         </aside>
       </div>
     </div>
@@ -152,37 +206,77 @@ function Chat({ meetingId, me }) {
   );
 }
 
-/** Простая локальная доска для рисования (не синхронизируется между участниками). */
-function Whiteboard() {
+/** Общая доска: штрихи в нормированных координатах (0..1) пересылаются партнёру через сигнальный канал. */
+function Whiteboard({ send, incoming }) {
   const canvas = useRef(null);
   const drawing = useRef(false);
+  const last = useRef(0);
+  const remoteDrawing = useRef(false);
 
-  const pos = (e) => {
-    const r = canvas.current.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * canvas.current.width, y: ((e.clientY - r.top) / r.height) * canvas.current.height };
+  const ctx = () => {
+    const c = canvas.current.getContext('2d');
+    c.lineWidth = 2.5;
+    c.lineCap = 'round';
+    c.strokeStyle = '#1f2430';
+    return c;
   };
+  const norm = (e) => {
+    const r = canvas.current.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  const px = (p) => ({ x: p.x * canvas.current.width, y: p.y * canvas.current.height });
+
   const down = (e) => {
     drawing.current = true;
-    const ctx = canvas.current.getContext('2d');
-    const p = pos(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
+    const p = norm(e);
+    const c = ctx();
+    c.beginPath();
+    c.moveTo(px(p).x, px(p).y);
+    send('draw', { k: 's', ...p });
   };
   const move = (e) => {
     if (!drawing.current) return;
-    const ctx = canvas.current.getContext('2d');
-    const p = pos(e);
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#1f2430';
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    const p = norm(e);
+    ctx().lineTo(px(p).x, px(p).y);
+    ctx().stroke();
+    // не чаще ~25 раз в секунду, чтобы не упереться в лимит сообщений
+    if (Date.now() - last.current > 40) {
+      last.current = Date.now();
+      send('draw', { k: 'm', ...p });
+    }
   };
-  const clear = () => canvas.current.getContext('2d').clearRect(0, 0, canvas.current.width, canvas.current.height);
+  const up = () => {
+    drawing.current = false;
+  };
+  const clear = () => {
+    canvas.current.getContext('2d').clearRect(0, 0, canvas.current.width, canvas.current.height);
+    send('clear');
+  };
+
+  useEffect(() => {
+    if (!incoming || !canvas.current) return;
+    const c = canvas.current.getContext('2d');
+    if (incoming.type === 'clear') return c.clearRect(0, 0, canvas.current.width, canvas.current.height);
+    const { k, x, y } = incoming.payload || {};
+    if (typeof x !== 'number' || typeof y !== 'number') return undefined;
+    const p = px({ x, y });
+    c.lineWidth = 2.5;
+    c.lineCap = 'round';
+    c.strokeStyle = '#3b5bdb';
+    if (k === 's') {
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      remoteDrawing.current = true;
+    } else if (remoteDrawing.current) {
+      c.lineTo(p.x, p.y);
+      c.stroke();
+    }
+    return undefined;
+  }, [incoming]);
 
   return (
     <>
-      <canvas ref={canvas} className="board" width={640} height={900} onPointerDown={down} onPointerMove={move} onPointerUp={() => (drawing.current = false)} onPointerLeave={() => (drawing.current = false)} />
+      <canvas ref={canvas} className="board" width={640} height={900} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} />
       <div className="compose"><button className="btn sm" onClick={clear}>Очистить доску</button></div>
     </>
   );
