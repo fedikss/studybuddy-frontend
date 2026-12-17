@@ -78,7 +78,9 @@ export default function Search() {
                 </div>
                 <div className="row wrap tight">
                   <Icon name="clock" size={14} className="muted" />
-                  {r.commonSlots.map((s) => <span key={s} className="chip gray">{slotLabel(s)}</span>)}
+                  {r.commonSlots.length
+                    ? r.commonSlots.map((s) => <span key={s} className="chip gray">{slotLabel(s)}</span>)
+                    : <span className="muted small">Нет общего свободного времени</span>}
                 </div>
               </div>
               <div className="col side-col" style={{ alignItems: 'center', gap: 10 }}>
